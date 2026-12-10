@@ -63,7 +63,8 @@ static bool last_valid[BT_MAX_DEV];
 static bool port_cmd_mode_supported(uint8_t mode) {
     switch (wired_adapter.system_id) {
         case REAL_3DO:
-            return mode == DEV_PAD || mode == DEV_PAD_ALT || mode == DEV_MOUSE || mode == DEV_GUN;
+            return mode == DEV_PAD || mode == DEV_PAD_ALT || mode == DEV_MOUSE || mode == DEV_GUN
+                || mode == DEV_PAD_SILLY;
         default:
             return false;
     }

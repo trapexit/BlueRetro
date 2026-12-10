@@ -153,6 +153,12 @@ static void load_buffer(void) {
                 data += 5;
                 size += 5;
                 break;
+            case DEV_PAD_SILLY:
+                /* ID 0xC0: 3 bytes (Portfolio's EventBroker.c, PODID_3DO_SILLY_CONTROL_PAD) */
+                memcpy(data, wired_adapter.data[i].output, 3);
+                data += 3;
+                size += 3;
+                break;
         }
     }
     write_buffer(buffer, size);

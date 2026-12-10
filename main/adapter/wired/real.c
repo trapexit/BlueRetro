@@ -203,6 +203,34 @@ static void real_gun_pack(struct real_gun_map *map) {
     map->counter_lo_hits = ((counter & 0x07) << 5) | hits;
 }
 
+/*
+ * 3DO "silly" super-extended control pad (PBUS ID top bits 110, 3 bytes in, 8 bits out), as read by
+ * Portfolio's ControlPadDriver.c: the 24 bits are shifted left by 11 into the event's cped_ButtonBits, so
+ * the first 13 bits after the ID are the joypad's (D U R L A, B C P X RT LT, then 2 more) and byte 2 adds
+ * 8 more, 10 buttons event.h never named (0x00100000 down to 0x00000800). Here they are extra 1..10:
+ * byte 1 bits 1, 0, then byte 2 bits 7..0. The joypad part matches real_btns_mask.
+ * Inputs for the extras: PAD_RB_UP, PAD_LT, PAD_MT, PAD_LJ, PAD_RJ, PAD_RT, then PAD_RD_LEFT, PAD_RD_RIGHT,
+ * PAD_RD_UP, PAD_RD_DOWN (a device's map may route any source, e.g. stick directions, to those four).
+ */
+#define REAL_SILLY_ID 0xC0
+
+struct real_silly_map {
+    uint32_t buttons;   /* bytes 0..2 go out; byte 0 holds the ID */
+} __packed;
+
+static const uint32_t real_silly_mask[4] = {0xFF7FFF00, 0x00000000, 0x00000000, BR_COMBO_MASK};
+static const uint32_t real_silly_desc[4] = {0x00000000, 0x00000000, 0x00000000, 0x00000000};
+static DRAM_ATTR const uint32_t real_silly_btns_mask[32] = {
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    BIT(REAL_LD_LEFT), BIT(REAL_LD_RIGHT), BIT(REAL_LD_DOWN), BIT(REAL_LD_UP),
+    BIT(19) /* extra 7 */, BIT(18) /* extra 8 */, BIT(16) /* extra 10 */, BIT(17) /* extra 9 */,
+    BIT(REAL_A), BIT(REAL_C), BIT(REAL_B), BIT(9) /* extra 1 */,
+    BIT(REAL_P), BIT(REAL_X), BIT(23) /* extra 3 */, 0,
+    BIT(REAL_L), BIT(REAL_L), BIT(8) /* extra 2 */, BIT(22) /* extra 4 */,
+    BIT(REAL_R), BIT(REAL_R), BIT(20) /* extra 6 */, BIT(21) /* extra 5 */,
+};
+
 static void real_ctrl_special_action(struct wired_ctrl *ctrl_data, struct wired_data *wired_data) {
     /* Output config mode toggle GamePad/GamePadAlt */
     if (ctrl_data->map_mask[0] & generic_btns_mask[PAD_MT]) {
@@ -263,6 +291,13 @@ void IRAM_ATTR real_init_buffer(int32_t dev_mode, struct wired_data *wired_data)
             real_gun_pack(map);
             break;
         }
+        case DEV_PAD_SILLY:
+        {
+            struct real_silly_map *map = (struct real_silly_map *)wired_data->output;
+
+            map->buttons = REAL_SILLY_ID;
+            break;
+        }
         default:
         {
             struct real_map *map = (struct real_map *)wired_data->output;
@@ -294,6 +329,10 @@ void real_meta_init(struct wired_ctrl *ctrl_data) {
                     ctrl_data[i].mask = real_gun_mask;
                     ctrl_data[i].desc = real_gun_desc;
                     ctrl_data[i].axes[j].meta = &real_gun_axes_meta[j];
+                    break;
+                case DEV_PAD_SILLY:
+                    ctrl_data[i].mask = real_silly_mask;
+                    ctrl_data[i].desc = real_silly_desc;
                     break;
                 default:
                     ctrl_data[i].mask = real_mask;
@@ -468,8 +507,32 @@ static void real_gun_from_generic(struct wired_ctrl *ctrl_data, struct wired_dat
     memcpy(wired_data->output, (void *)&map_tmp, sizeof(map_tmp));
 }
 
+static void real_silly_from_generic(struct wired_ctrl *ctrl_data, struct wired_data *wired_data) {
+    struct real_silly_map map_tmp;
+    uint32_t map_mask = 0xFFFFFFFF;
+
+    memcpy((void *)&map_tmp, wired_data->output, sizeof(map_tmp));
+
+    for (uint32_t i = 0; i < ARRAY_SIZE(generic_btns_mask); i++) {
+        if (ctrl_data->map_mask[0] & BIT(i)) {
+            if (ctrl_data->btns[0].value & generic_btns_mask[i]) {
+                map_tmp.buttons |= real_silly_btns_mask[i];
+                map_mask &= ~real_silly_btns_mask[i];
+            }
+            else if (map_mask & real_silly_btns_mask[i]) {
+                map_tmp.buttons &= ~real_silly_btns_mask[i];
+            }
+        }
+    }
+
+    memcpy(wired_data->output, (void *)&map_tmp, sizeof(map_tmp));
+}
+
 void real_from_generic(int32_t dev_mode, struct wired_ctrl *ctrl_data, struct wired_data *wired_data) {
     switch (dev_mode) {
+        case DEV_PAD_SILLY:
+            real_silly_from_generic(ctrl_data, wired_data);
+            break;
         case DEV_GUN:
             real_gun_from_generic(ctrl_data, wired_data);
             break;

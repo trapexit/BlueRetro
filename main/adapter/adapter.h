@@ -341,6 +341,7 @@ enum {
     DEV_KB,
     DEV_MOUSE,
     DEV_GUN,   /* light gun; 3DO only so far */
+    DEV_PAD_SILLY,   /* 3DO super-extended ("silly") control pad: joypad plus 10 buttons */
 };
 
 /* Acc mode */
