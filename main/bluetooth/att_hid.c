@@ -15,6 +15,7 @@
 #include "zephyr/gatt.h"
 #include "adapter/hid_parser.h"
 #include "adapter/mapping_quirks.h"
+#include "adapter/port_cmd.h"
 #include "hidp/sw2.h"
 
 enum {
@@ -504,6 +505,7 @@ void bt_att_hid_init(struct bt_dev *device) {
         atomic_set_bit(&device->flags, BT_DEV_HID_INTR_PENDING);
 
         memset((uint8_t *)hid_data, 0, sizeof(*hid_data));
+        port_cmd_dev_reset(device->ids.id);
         bt_att_cmd_mtu_req(device->acl_handle, BT_ATT_HID_MTU);
     }
 }

@@ -31,6 +31,7 @@
 #include "adapter/memory_card.h"
 #include "adapter/wired/wired.h"
 #include "adapter/hid_parser.h"
+#include "adapter/port_cmd.h"
 #include "bluetooth/hidp/ps.h"
 
 #define BT_TX 0
@@ -728,6 +729,8 @@ void bt_host_bridge(struct bt_dev *device, uint8_t report_id, uint8_t *data, uin
     if (device->ids.type == BT_HID_GENERIC) {
         struct hid_report *report = hid_parser_get_report(device->ids.id, report_id);
         if (report == NULL || report->type == REPORT_NONE) {
+            /* A report the parser does not use may carry an in-band port command. */
+            port_cmd_hdlr(device, report_id, data, len);
             return;
         }
         bt_data->base.report_type = report_type = report->type;

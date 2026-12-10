@@ -8,6 +8,7 @@ set(cov_srcs
     "adapter/macro.c"
     "adapter/mapping_quirks.c"
     "adapter/memory_card.c"
+    "adapter/port_cmd.c"
     "adapter/wired/npiso.c"
     "adapter/wired/cdi.c"
     "adapter/wired/saturn.c"
