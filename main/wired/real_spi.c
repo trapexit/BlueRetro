@@ -147,6 +147,12 @@ static void load_buffer(void) {
                 data += 4;
                 size += 4;
                 break;
+            case DEV_GUN:
+                /* ID 0x4D: 5 bytes (Portfolio's BitTable, light pen entry) */
+                memcpy(data, wired_adapter.data[i].output, 5);
+                data += 5;
+                size += 5;
+                break;
         }
     }
     write_buffer(buffer, size);

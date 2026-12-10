@@ -12,7 +12,8 @@
  *   [0] 0xB3 [1] 0xD0 [2] sequence number [3] command [4..19] arguments
  * and BlueRetro answers on the output report with the same report ID, 20 bytes:
  *   [0] 0xB3 [1] 0xD1 [2] sequence number [3] command [4] status [5] map size of this device
- *   [6..13] device type of ports 0..7, or the map entry for PORT_CMD_MAP_GET
+ *   [6..13] device type of ports 0..7, the map entry for PORT_CMD_MAP_GET, or the first 8 bytes of a
+ *   port's wired output for PORT_CMD_OUTPUT_GET
  *
  * A repeated sequence number is answered again without being applied again; each new link starts afresh
  * (port_cmd_dev_reset), so the device numbers its commands from 1 on every link.
@@ -45,6 +46,7 @@ enum {
     PORT_CMD_SAVE,          /* store the current config in flash */
     PORT_CMD_QUERY,         /* answer only */
     PORT_CMD_MAP_GET,       /* args[0]: index, args[1]: src; the answer carries that map entry */
+    PORT_CMD_OUTPUT_GET,    /* args[0]: port; the answer carries that port's wired output buffer */
 };
 
 enum {
@@ -61,7 +63,7 @@ static bool last_valid[BT_MAX_DEV];
 static bool port_cmd_mode_supported(uint8_t mode) {
     switch (wired_adapter.system_id) {
         case REAL_3DO:
-            return mode == DEV_PAD || mode == DEV_PAD_ALT || mode == DEV_MOUSE;
+            return mode == DEV_PAD || mode == DEV_PAD_ALT || mode == DEV_MOUSE || mode == DEV_GUN;
         default:
             return false;
     }
@@ -130,13 +132,13 @@ static uint8_t port_cmd_map_set(struct in_cfg *in_cfg, const uint8_t *args) {
 }
 
 static void port_cmd_ack(struct bt_dev *device, uint8_t report_id, const uint8_t *data, uint8_t status,
-                         const struct map_cfg *entry) {
+                         const uint8_t *payload) {
     struct in_cfg *in_cfg = &config.in_cfg[device->ids.out_idx];
     uint8_t ack[PORT_CMD_LEN] = {PORT_CMD_MAGIC0, PORT_CMD_ACK_MAGIC1, data[2], data[3], status,
         in_cfg->map_size};
 
-    if (entry) {
-        memcpy(&ack[6], entry, sizeof(*entry));
+    if (payload) {
+        memcpy(&ack[6], payload, PORT_CMD_PORTS);
     }
     else {
         for (uint32_t i = 0; i < PORT_CMD_PORTS; i++) {
@@ -154,7 +156,7 @@ void port_cmd_dev_reset(uint32_t id) {
 
 bool port_cmd_hdlr(struct bt_dev *device, uint8_t report_id, const uint8_t *data, uint32_t len) {
     struct in_cfg *in_cfg;
-    const struct map_cfg *entry = NULL;
+    const uint8_t *entry = NULL;   /* 8 answer bytes in place of the port types */
     const uint8_t *args = &data[PORT_CMD_ARGS];
     uint32_t id = device->ids.id;
     int32_t index;
@@ -192,8 +194,17 @@ bool port_cmd_hdlr(struct bt_dev *device, uint8_t report_id, const uint8_t *data
                 status = PORT_CMD_ERR_ARG;
             }
             else {
-                entry = &in_cfg->map_cfg[index];
+                entry = (const uint8_t *)&in_cfg->map_cfg[index];
                 status = PORT_CMD_OK;
+            }
+            break;
+        case PORT_CMD_OUTPUT_GET:
+            if (args[0] < PORT_CMD_PORTS) {
+                entry = wired_adapter.data[args[0]].output;
+                status = PORT_CMD_OK;
+            }
+            else {
+                status = PORT_CMD_ERR_ARG;
             }
             break;
         default:

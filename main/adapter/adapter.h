@@ -340,6 +340,7 @@ enum {
     DEV_PAD_ALT,
     DEV_KB,
     DEV_MOUSE,
+    DEV_GUN,   /* light gun; 3DO only so far */
 };
 
 /* Acc mode */
