@@ -492,6 +492,11 @@ static int32_t bt_att_get_report_index(struct bt_att_hid *hid_data, uint8_t repo
     return -1;
 }
 
+/* Ask HID servers for the minimum ATT MTU, so that every response fits one 27-octet LL packet. This host
+ * stalls on a GATT response that arrives in several LL packets, and with this ESP32 controller many links
+ * negotiate only 27 octets. Long values (report map, name) are read in blobs. */
+#define BT_ATT_HID_MTU 23
+
 void bt_att_hid_init(struct bt_dev *device) {
     if (!atomic_test_bit(&device->flags, BT_DEV_HID_INTR_PENDING)) {
         struct bt_att_hid *hid_data = &att_hid[device->ids.id];
@@ -499,7 +504,7 @@ void bt_att_hid_init(struct bt_dev *device) {
         atomic_set_bit(&device->flags, BT_DEV_HID_INTR_PENDING);
 
         memset((uint8_t *)hid_data, 0, sizeof(*hid_data));
-        bt_att_cmd_mtu_req(device->acl_handle, bt_att_get_le_max_mtu());
+        bt_att_cmd_mtu_req(device->acl_handle, BT_ATT_HID_MTU);
     }
 }
 
@@ -536,7 +541,8 @@ void bt_att_hid_hdlr(struct bt_dev *device, struct bt_hci_pkt *bt_hci_acl_pkt, u
         {
             struct bt_att_exchange_mtu_rsp *mtu_rsp = (struct bt_att_exchange_mtu_rsp *)bt_hci_acl_pkt->att_data;
 
-            device->mtu = mtu_rsp->mtu;
+            /* The ATT MTU is the smaller of the two sides' values, not the server's. */
+            device->mtu = (mtu_rsp->mtu < BT_ATT_HID_MTU) ? mtu_rsp->mtu : BT_ATT_HID_MTU;
 
             if (!atomic_test_bit(&device->flags, BT_DEV_HID_INTR_READY)) {
                 bt_hci_stop_inquiry();
