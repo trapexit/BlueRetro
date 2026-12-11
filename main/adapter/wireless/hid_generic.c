@@ -98,7 +98,12 @@ static const uint32_t hid_pad_xinput_btns_idx[32] = {
     PAD_LJ, PAD_RJ,
 };
 
-static void hid_kb_init(struct hid_report_meta *meta, struct hid_report *report, struct raw_src_mapping *map) {
+/* pad_aliases: the device also has a gamepad report. The keys whose generic IDs are pad inputs (the
+ * btns[0] ones: WASD, arrows, Enter, Space, the left modifiers...) are then left out, so that a
+ * keyboard report neither presses nor releases what the gamepad report holds; the other keys stay
+ * separate inputs, which a map can route anywhere. */
+static void hid_kb_init(struct hid_report_meta *meta, struct hid_report *report, struct raw_src_mapping *map,
+                        bool pad_aliases) {
     memset(map->axes_idx, -1, sizeof(map->axes_idx));
     meta->hid_btn_idx = -1;
 
@@ -127,6 +132,9 @@ static void hid_kb_init(struct hid_report_meta *meta, struct hid_report *report,
     map->mask[1] |= 0xFFFFFFFF;
     map->mask[2] |= 0xFFFFFFFF;
     map->mask[3] |= 0x7FFFF;
+    if (pad_aliases) {
+        map->mask[0] = 0;
+    }
 }
 
 static void hid_kb_to_generic(struct bt_data *bt_data, struct wireless_ctrl *ctrl_data) {
@@ -137,7 +145,8 @@ static void hid_kb_to_generic(struct bt_data *bt_data, struct wireless_ctrl *ctr
 
     if (!atomic_test_bit(&bt_data->base.flags[KB], BT_INIT)) {
         hid_parser_load_report(bt_data, bt_data->base.report_id);
-        hid_kb_init(meta, bt_data->reports[KB], &bt_data->raw_src_mappings[KB]);
+        hid_kb_init(meta, bt_data->reports[KB], &bt_data->raw_src_mappings[KB],
+                    hid_parser_has_report_type(bt_data->base.pids->id, PAD));
         atomic_set_bit(&bt_data->base.flags[KB], BT_INIT);
     }
 

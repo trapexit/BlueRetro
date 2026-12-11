@@ -712,6 +712,9 @@ int32_t bt_host_get_next_accept_le_bdaddr(bt_addr_le_t *le_bdaddr) {
 }
 
 void bt_host_bridge(struct bt_dev *device, uint8_t report_id, uint8_t *data, uint32_t len) {
+    /* Last report ID per report type: a device that sends both a gamepad and a keyboard report keeps each
+     * type's state (and its stick calibration, taken at init) while the two alternate. */
+    static uint8_t type_report_id[BT_MAX_DEV][REPORT_MAX];
     struct bt_data *bt_data = &bt_adapter.data[device->ids.id];
     uint32_t report_type = PAD;
 
@@ -735,7 +738,8 @@ void bt_host_bridge(struct bt_dev *device, uint8_t report_id, uint8_t *data, uin
         }
         bt_data->base.report_type = report_type = report->type;
         len = report->len;
-        if (report_id != bt_data->base.report_id) {
+        if (report_id != type_report_id[device->ids.id][report_type]) {
+            type_report_id[device->ids.id][report_type] = report_id;
             atomic_clear_bit(&bt_data->base.flags[report_type], BT_INIT);
         }
     }

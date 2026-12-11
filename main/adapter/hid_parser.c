@@ -666,6 +666,18 @@ struct hid_report *hid_parser_get_report(int32_t dev_id, uint8_t report_id) {
     return NULL;
 }
 
+bool hid_parser_has_report_type(int32_t dev_id, int32_t type) {
+    struct hid_report **our_reports = reports[dev_id];
+
+    for (uint32_t i = 0; i < HID_MAX_REPORT; i++) {
+        struct hid_report *report = our_reports[i];
+        if (report && report->len && report->tag == HID_IN && report->type == type) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void hid_parser_load_report(struct bt_data *bt_data, uint8_t report_id) {
     struct hid_report **our_reports = reports[bt_data->base.pids->id];
 
